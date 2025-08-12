@@ -1,0 +1,146 @@
+
+#include <stdio.h>
+#include <stdint.h>
+// Size of total memory (100 KB)
+#define MEM_SIZE 102400          
+// Maximum number of pointers we can store
+#define MAX_INDEX 100            
+// Structure to store info about each memory block
+typedef struct Block 
+{
+    int size;               // Size of this memory block (not including the structure itself)
+    int free;               // 1 if block is free, 0 if it is in use
+    struct Block* link;     // Pointer to the next memory block
+} Block;
+
+char mem[MEM_SIZE];   // Simulated memory area
+Block* start = NULL;  // Pointer to the first block
+
+// Initialize memory (set the whole memory as one free block)
+void initMem() 
+{
+    start = (Block*)mem;
+    start->size = MEM_SIZE - (int)sizeof(Block); // Memory size excluding header
+    start->free = 1;  // Mark as free
+    start->link = NULL; // No next block yet
+}
+
+// Allocate memory of given size (returns pointer or NULL)
+int* allocate(int size) 
+{
+    if (size <= 0 || size > MEM_SIZE - (int)sizeof(Block))
+        return NULL;  // Invalid request size
+    Block* temp = start;
+    // Search for a free block that fits the size
+    while (temp != NULL) 
+    {
+        if (temp->free && temp->size >= size) 
+        {
+            int rem = temp->size - size;
+            // If leftover space can form a new block, split it
+            if (rem > (int)sizeof(Block) + 1) 
+            {
+                Block* newblk = (Block*)((char*)temp + sizeof(Block) + size);
+                newblk->size = rem - (int)sizeof(Block);
+                newblk->free = 1;
+                newblk->link = temp->link;
+                temp->size = size;
+                temp->link = newblk;
+            }
+
+            temp->free = 0;  // Mark block as allocated
+            return (int*)((char*)temp + sizeof(Block));  // Return usable memory pointer
+        }
+        temp = temp->link;
+    }
+
+    return NULL;  // No suitable block found
+}
+
+// Deallocate previously allocated memory
+void deallocate(int* ptr) 
+{
+    // Validate pointer
+    if (!ptr || (char*)ptr < mem || (char*)ptr >= mem + MEM_SIZE)
+        return;
+
+    // Get block header from pointer
+    Block* blk = (Block*)((char*)ptr - sizeof(Block));
+    blk->free = 1;  // Mark block as free
+    // Coalesce adjacent free blocks to avoid fragmentation
+    Block* t = start;
+    while (t != NULL && t->link != NULL) 
+    {
+        if (t->free && t->link->free) 
+        {
+            t->size += sizeof(Block) + t->link->size;
+            t->link = t->link->link;
+        } 
+        else 
+        {
+            t = t->link;
+        }
+    }
+}
+
+int main() 
+{
+    int* memPtrs[MAX_INDEX] = {0};  // Array to store pointers returned by allocate
+    int choice, i, size;
+
+    initMem();
+
+    while (1) 
+    {
+        printf("1. Allocate  2. Deallocate  3. Exit\nEnter choice: ");
+        scanf("%d", &choice);
+        switch (choice) 
+        {
+            case 1:  // Allocate
+                printf("Enter index (0-%d): ", MAX_INDEX - 1);
+                scanf("%d", &i);
+                if (i < 0 || i >= MAX_INDEX) 
+                {
+                    printf("Invalid index!\n");
+                    break;
+                }
+                if (memPtrs[i] != NULL) 
+                {
+                    printf("Index %d already allocated! Please deallocate first.\n", i);
+                    break;
+                }
+                printf("Enter size in bytes: ");
+                scanf("%d", &size);
+                memPtrs[i] = allocate(size);
+                if (memPtrs[i] != NULL)
+                {
+                    printf("Allocated memPtrs[%d] at %p (%d bytes)\n", i, memPtrs[i], size);
+                }
+                else
+                {
+                    printf("Allocation failed!\n");
+                }
+                break;
+
+            case 2:  // Deallocate
+                printf("Enter index to deallocate: ");
+                scanf("%d", &i);
+                if (i < 0 || i >= MAX_INDEX || memPtrs[i] == NULL) 
+                {
+                    printf("Invalid pointer!\n");
+                    break;
+                }
+                deallocate(memPtrs[i]);
+                memPtrs[i] = NULL;
+                printf("Deallocated memory at memPtrs[%d]\n", i);
+                break;
+
+            case 3:  // Exit
+                printf("Goodbye!\n");
+                return 0;
+
+            default:
+                printf("Invalid option!\n");
+        }
+    }
+}
