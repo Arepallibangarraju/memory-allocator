@@ -1,10 +1,11 @@
-
 #include <stdio.h>
 #include <stdint.h>
+
 // Size of total memory (100 KB)
 #define MEM_SIZE 102400          
 // Maximum number of pointers we can store
 #define MAX_INDEX 100            
+
 // Structure to store info about each memory block
 typedef struct Block 
 {
@@ -19,8 +20,8 @@ Block* start = NULL;  // Pointer to the first block
 // Initialize memory (set the whole memory as one free block)
 void initMem() 
 {
-    start = (Block*)mem;
-    start->size = MEM_SIZE - (int)sizeof(Block); // Memory size excluding header
+    start = (Block*)mem; // No problem in C, but still needed in C++
+    start->size = MEM_SIZE - sizeof(Block); // Memory size excluding header
     start->free = 1;  // Mark as free
     start->link = NULL; // No next block yet
 }
@@ -28,8 +29,9 @@ void initMem()
 // Allocate memory of given size (returns pointer or NULL)
 int* allocate(int size) 
 {
-    if (size <= 0 || size > MEM_SIZE - (int)sizeof(Block))
+    if (size <= 0 || size > MEM_SIZE - sizeof(Block))
         return NULL;  // Invalid request size
+
     Block* temp = start;
     // Search for a free block that fits the size
     while (temp != NULL) 
@@ -38,10 +40,10 @@ int* allocate(int size)
         {
             int rem = temp->size - size;
             // If leftover space can form a new block, split it
-            if (rem > (int)sizeof(Block) + 1) 
+            if (rem > sizeof(Block) + 1) 
             {
                 Block* newblk = (Block*)((char*)temp + sizeof(Block) + size);
-                newblk->size = rem - (int)sizeof(Block);
+                newblk->size = rem - sizeof(Block);
                 newblk->free = 1;
                 newblk->link = temp->link;
                 temp->size = size;
@@ -67,6 +69,7 @@ void deallocate(int* ptr)
     // Get block header from pointer
     Block* blk = (Block*)((char*)ptr - sizeof(Block));
     blk->free = 1;  // Mark block as free
+
     // Coalesce adjacent free blocks to avoid fragmentation
     Block* t = start;
     while (t != NULL && t->link != NULL) 
@@ -114,7 +117,7 @@ int main()
                 memPtrs[i] = allocate(size);
                 if (memPtrs[i] != NULL)
                 {
-                    printf("Allocated memPtrs[%d] at %p (%d bytes)\n", i, memPtrs[i], size);
+                    printf("Allocated memPtrs[%d] at %p (%d bytes)\n", i, (void*)memPtrs[i], size);
                 }
                 else
                 {
